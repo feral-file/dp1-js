@@ -3,6 +3,28 @@ import { validateDpVersion } from './validation-utils';
 
 // Zod Schemas for Request Validation
 
+export const EntitySchema = z.object({
+  name: z.string().max(128),
+  key: z
+    .string()
+    .regex(/^did:key:z[1-9A-HJ-NP-Za-km-z]+$/)
+    .optional(),
+  url: z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s]*$/)
+    .max(1024)
+    .optional(),
+});
+
+// Dynamic Query Schema
+export const DynamicQuerySchema = z.object({
+  endpoint: z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s]*$/)
+    .max(1024),
+  params: z.record(z.string().max(1024)),
+});
+
 // Display Preferences Schema
 export const DisplayPrefsSchema = z
   .object({
@@ -190,38 +212,92 @@ export const PlaylistItemSchema = z.object({
 });
 
 // Complete schemas with server-generated fields for output
-export const PlaylistSchema = z.object({
-  dpVersion: z
-    .string()
-    .max(16)
-    .refine(
-      version => {
-        const validation = validateDpVersion(version);
-        return validation.success;
-      },
-      version => {
-        const validation = validateDpVersion(version);
-        return {
-          message:
-            (validation as { error: { message: string } }).error.message || 'Invalid dpVersion',
-        };
-      }
-    ),
+export const PlaylistSchema = z
+  .object({
+    dpVersion: z
+      .string()
+      .max(16)
+      .refine(
+        version => {
+          const validation = validateDpVersion(version);
+          return validation.success;
+        },
+        version => {
+          const validation = validateDpVersion(version);
+          return {
+            message:
+              (validation as { error: { message: string } }).error.message || 'Invalid dpVersion',
+          };
+        }
+      ),
+    id: z.string().uuid(),
+    slug: z
+      .string()
+      .regex(/^[a-zA-Z0-9-]+$/)
+      .max(64),
+    title: z.string().max(256),
+    created: z.string().datetime(),
+    defaults: z
+      .object({
+        display: DisplayPrefsSchema,
+        license: z.enum(['open', 'token', 'subscription']).optional(),
+        duration: z.number().min(1).optional(),
+      })
+      .optional(),
+    items: z.array(PlaylistItemSchema).max(1024).optional(),
+    dynamicQueries: z.array(DynamicQuerySchema).optional(),
+    curators: z.array(EntitySchema).optional(),
+    summary: z.string().max(4096).optional(),
+    coverImage: z
+      .string()
+      .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s]*$/)
+      .max(1024)
+      .optional(),
+    signature: z
+      .string()
+      .regex(/^ed25519:0x[a-fA-F0-9]+$/)
+      .max(150),
+  })
+  .refine(
+    data => {
+      // Either items must have at least one item OR dynamicQueries must be present and non-empty
+      return (
+        (data.items && data.items.length > 0) ||
+        (data.dynamicQueries && data.dynamicQueries.length > 0)
+      );
+    },
+    {
+      message: 'Playlist must have either items or dynamicQueries (or both)',
+      path: ['items', 'dynamicQueries'],
+    }
+  );
+
+export const ChannelSchema = z.object({
   id: z.string().uuid(),
   slug: z
     .string()
     .regex(/^[a-zA-Z0-9-]+$/)
     .max(64),
   title: z.string().max(256),
+  curator: z.string().max(128).optional(),
+  curators: z.array(EntitySchema).optional(),
+  summary: z.string().max(4096).optional(),
+  publisher: EntitySchema.optional(),
+  playlists: z
+    .array(
+      z
+        .string()
+        .regex(/^https:\/\/[^\s]+$/)
+        .max(1024)
+    )
+    .min(1)
+    .max(1024),
   created: z.string().datetime(),
-  defaults: z
-    .object({
-      display: DisplayPrefsSchema,
-      license: z.enum(['open', 'token', 'subscription']).optional(),
-      duration: z.number().min(1).optional(),
-    })
+  coverImage: z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s]*$/)
+    .max(1024)
     .optional(),
-  items: z.array(PlaylistItemSchema).min(1).max(1024),
   signature: z
     .string()
     .regex(/^ed25519:0x[a-fA-F0-9]+$/)

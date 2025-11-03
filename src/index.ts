@@ -1,6 +1,12 @@
 // Main functions
 export { parseDP1Playlist, type DP1PlaylistParseResult } from './playlist';
-export { signDP1Playlist, verifyPlaylistSignature } from './crypto';
+export { parseChannel, type ChannelParseResult } from './channel';
+export {
+  signDP1Playlist,
+  verifyPlaylistSignature,
+  signChannel,
+  verifyChannelSignature,
+} from './crypto';
 
 // Core types
 export {
@@ -9,6 +15,9 @@ export {
   type DisplayPrefs,
   type Provenance,
   type Repro,
+  type Entity,
+  type DynamicQuery,
+  type Channel,
 } from './types';
 
 // Validation helpers (public, schema-agnostic API)
@@ -18,6 +27,9 @@ export {
   validateDisplayPrefs,
   validateRepro,
   validatePlaylistItem,
+  validateDynamicQuery,
+  validateEntity,
+  validateChannel,
   type ValidationResult,
   type ValidationIssue,
 } from './validators';

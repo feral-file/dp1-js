@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PlaylistSchema } from '../src/schema';
+import { PlaylistSchema, ChannelSchema } from '../src/schema';
 
 describe('Schema Validation Functions', () => {
   describe('PlaylistSchema validation', () => {
@@ -23,16 +23,41 @@ describe('Schema Validation Functions', () => {
     };
 
     describe('items validation', () => {
-      it('should reject empty items array', () => {
+      it('should reject empty items array when dynamicQueries missing', () => {
         const playlist = { ...basePlaylist, items: [] };
         const result = PlaylistSchema.safeParse(playlist);
 
         expect(result.success).toBe(false);
         if (!result.success) {
-          expect(result.error.issues[0].message).toContain(
-            'Array must contain at least 1 element(s)'
-          );
+          expect(
+            result.error.issues.some(i =>
+              i.message.includes('Playlist must have either items or dynamicQueries')
+            )
+          ).toBe(true);
         }
+      });
+
+      it('should allow empty items when dynamicQueries provided', () => {
+        const playlist = {
+          ...basePlaylist,
+          items: [],
+          dynamicQueries: [{ endpoint: 'https://example.com/query', params: { q: 'latest' } }],
+        };
+
+        const result = PlaylistSchema.safeParse(playlist);
+        expect(result.success).toBe(true);
+      });
+
+      it('should allow omitted items when dynamicQueries provided', () => {
+        const playlist = {
+          ...basePlaylist,
+          dynamicQueries: [{ endpoint: 'https://example.com/query', params: { q: 'latest' } }],
+        };
+
+        delete (playlist as any).items;
+
+        const result = PlaylistSchema.safeParse(playlist);
+        expect(result.success).toBe(true);
       });
 
       it('should accept playlist with at least one item', () => {
@@ -325,6 +350,54 @@ describe('Schema Validation Functions', () => {
         const result = PlaylistSchema.safeParse(playlist);
         expect(result.success).toBe(true);
       });
+    });
+  });
+
+  describe('ChannelSchema validation', () => {
+    const baseChannel = {
+      id: '550e8400-e29b-41d4-a716-446655440100',
+      slug: 'test-channel',
+      title: 'Test Channel',
+      playlists: ['https://example.com/playlists/one'],
+      created: '2025-01-01T00:00:00Z',
+      signature: 'ed25519:0x' + 'b'.repeat(128),
+    };
+
+    it('should accept a valid channel', () => {
+      const result = ChannelSchema.safeParse(baseChannel);
+      expect(result.success).toBe(true);
+    });
+
+    it('should reject invalid playlist URLs', () => {
+      const channel = { ...baseChannel, playlists: ['not-a-url'] };
+      const result = ChannelSchema.safeParse(channel);
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.some(i => i.path.join('.') === 'playlists.0')).toBe(true);
+      }
+    });
+
+    it('should accept additional curator metadata', () => {
+      const channel = {
+        ...baseChannel,
+        curator: 'Lead Curator',
+        curators: [{ name: 'Alice Curator', url: 'https://example.com/alice' }],
+        publisher: { name: 'Feral File', url: 'https://feralfile.com' },
+        coverImage: 'https://example.com/cover.png',
+      };
+
+      const result = ChannelSchema.safeParse(channel);
+      expect(result.success).toBe(true);
+    });
+
+    it('should reject missing created timestamp', () => {
+      const { created, ...rest } = baseChannel;
+      const result = ChannelSchema.safeParse(rest);
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.some(i => i.path.join('.') === 'created')).toBe(true);
+      }
     });
   });
 });

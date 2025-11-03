@@ -70,6 +70,35 @@ export interface Playlist {
     license?: 'open' | 'token' | 'subscription';
     duration?: number;
   };
-  items: PlaylistItem[];
+  curators?: Entity[];
+  summary?: string;
+  coverImage?: string;
+  dynamicQueries?: DynamicQuery[];
+  items?: PlaylistItem[];
+  signature?: string;
+}
+
+export interface Entity {
+  name: string;
+  key?: string;
+  url?: string;
+}
+
+export interface DynamicQuery {
+  endpoint: string;
+  params: Record<string, string>;
+}
+
+export interface Channel {
+  id: string;
+  slug: string;
+  title: string;
+  curator?: string;
+  curators?: Entity[];
+  summary?: string;
+  publisher?: Entity;
+  playlists: string[];
+  created: string;
+  coverImage?: string;
   signature?: string;
 }

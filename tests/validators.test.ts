@@ -5,6 +5,9 @@ import {
   validateRepro,
   validateProvenance,
   validatePlaylistItem,
+  validateDynamicQuery,
+  validateEntity,
+  validateChannel,
 } from '../src/validators';
 
 describe('validateDpVersion', () => {
@@ -158,6 +161,104 @@ describe('validatePlaylistItem', () => {
     expect(res.success).toBe(false);
     if (!res.success) {
       expect(res.error.issues.some(i => i.path === 'duration')).toBe(true);
+    }
+  });
+});
+
+describe('validateDynamicQuery', () => {
+  it('accepts valid dynamic query', () => {
+    const res = validateDynamicQuery({
+      endpoint: 'https://example.com/query',
+      params: { limit: '10' },
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it('rejects invalid endpoint scheme', () => {
+    const res = validateDynamicQuery({
+      endpoint: 'ftp//missing-colon',
+      params: { limit: '10' },
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues.some(i => i.path === 'endpoint')).toBe(true);
+    }
+  });
+});
+
+describe('validateEntity', () => {
+  it('accepts entity with optional metadata', () => {
+    const res = validateEntity({
+      name: 'Curator',
+      url: 'https://example.com/curator',
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it('rejects invalid DID key', () => {
+    const res = validateEntity({
+      name: 'Curator',
+      key: 'did:key:invalid',
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues.some(i => i.path === 'key')).toBe(true);
+    }
+  });
+});
+
+describe('validateChannel', () => {
+  const baseChannel = {
+    id: '550e8400-e29b-41d4-a716-446655440111',
+    slug: 'channel-slug',
+    title: 'Channel Title',
+    playlists: ['https://example.com/playlist'],
+    created: '2025-01-01T00:00:00Z',
+    signature: 'ed25519:0x' + 'd'.repeat(128),
+  };
+
+  it('accepts valid channel payload', () => {
+    const res = validateChannel(baseChannel);
+    expect(res.success).toBe(true);
+  });
+
+  it('rejects channel missing created', () => {
+    const { created, ...rest } = baseChannel;
+    const res = validateChannel(rest);
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues.some(i => i.path === 'created')).toBe(true);
+    }
+  });
+
+  it('rejects channel missing signature', () => {
+    const { signature, ...rest } = baseChannel;
+    const res = validateChannel(rest);
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues.some(i => i.path === 'signature')).toBe(true);
+    }
+  });
+
+  it('rejects channel with invalid signature format', () => {
+    const res = validateChannel({
+      ...baseChannel,
+      signature: 'invalid-signature',
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues.some(i => i.path === 'signature')).toBe(true);
+    }
+  });
+
+  it('rejects channel with invalid playlist URL', () => {
+    const res = validateChannel({
+      ...baseChannel,
+      playlists: ['invalid-url'],
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues.some(i => i.path.endsWith('playlists.0'))).toBe(true);
     }
   });
 });

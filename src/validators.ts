@@ -1,5 +1,13 @@
 import type { z } from 'zod';
-import { ProvenanceSchema, DisplayPrefsSchema, ReproSchema, PlaylistItemSchema } from './schema';
+import {
+  ProvenanceSchema,
+  DisplayPrefsSchema,
+  ReproSchema,
+  PlaylistItemSchema,
+  ChannelSchema,
+  EntitySchema,
+  DynamicQuerySchema,
+} from './schema';
 import type { ValidationIssue, ValidationResult } from './validation-utils';
 
 function zodIssuesToValidationIssues(issues: z.ZodIssue[]): ValidationIssue[] {
@@ -81,5 +89,50 @@ export function validatePlaylistItem(input: unknown): ValidationResult {
       message: detailedMessage || 'Invalid item in playlist',
       issues,
     },
+  };
+}
+
+export function validateDynamicQuery(input: unknown): ValidationResult {
+  const result = DynamicQuerySchema.safeParse(input);
+  if (result.success) {
+    return { success: true };
+  }
+
+  const issues = zodIssuesToValidationIssues(result.error.issues);
+  const detailedMessage = issues.map(i => `${i.path}: ${i.message}`).join('; ');
+
+  return {
+    success: false,
+    error: { message: detailedMessage || 'Invalid dynamic query', issues },
+  };
+}
+
+export function validateEntity(input: unknown): ValidationResult {
+  const result = EntitySchema.safeParse(input);
+  if (result.success) {
+    return { success: true };
+  }
+
+  const issues = zodIssuesToValidationIssues(result.error.issues);
+  const detailedMessage = issues.map(i => `${i.path}: ${i.message}`).join('; ');
+
+  return {
+    success: false,
+    error: { message: detailedMessage || 'Invalid entity', issues },
+  };
+}
+
+export function validateChannel(input: unknown): ValidationResult {
+  const result = ChannelSchema.safeParse(input);
+  if (result.success) {
+    return { success: true };
+  }
+
+  const issues = zodIssuesToValidationIssues(result.error.issues);
+  const detailedMessage = issues.map(i => `${i.path}: ${i.message}`).join('; ');
+
+  return {
+    success: false,
+    error: { message: detailedMessage || 'Invalid channel', issues },
   };
 }

@@ -1,22 +1,19 @@
 # dp1-js
 
-[![Lint](https://github.com/display-protocol/dp1-js/actions/workflows/lint.yaml/badge.svg)](https://github.com/display-protocol/dp1-js/actions/workflows/lint.yaml)
-[![Test](https://github.com/display-protocol/dp1-js/actions/workflows/test.yaml/badge.svg)](https://github.com/display-protocol/dp1-js/actions/workflows/test.yaml)
-[![codecov](https://codecov.io/gh/display-protocol/dp1-js/branch/main/graph/badge.svg)](https://codecov.io/gh/display-protocol/dp1-js)
-
-A lightweight JavaScript SDK for parsing, validating, and signing DP-1 playlists in both Node.js and browser environments.
+A lightweight JavaScript SDK for parsing, validating, and signing DP-1 playlists and Feral File channels in both Node.js and browser environments.
 
 ## Overview
 
-`dp1-js` provides the foundation for DP-1 tooling and FF1 apps to verify playlist structure and optionally sign playlists with Ed25519 private keys. It creates detached signatures compatible with DP-1's `signatures[]` evolution, enabling secure and verifiable digital display protocols.
+`dp1-js` provides the foundation for DP-1 tooling and FF1 apps to verify playlist and channel structure and optionally sign them with Ed25519 private keys. It creates detached signatures compatible with DP-1's `signatures[]` evolution, enabling secure and verifiable digital display protocols.
 
 ## Features
 
-- **Parse & Validate** - Parse JSON and validate DP-1 playlist structure with detailed error reporting
+- **Parse & Validate** - Parse JSON and validate DP-1 playlist and channel structure with detailed error reporting
 - **Sign & Verify** - Create and verify Ed25519 signatures using RFC 8785 JSON canonicalization
 - **Universal** - Works in both Node.js (22+) and modern browsers
 - **Type-Safe** - Full TypeScript support with comprehensive type definitions
 - **Standards Compliant** - Implements DP-1 specification with RFC 8785 canonicalization
+- **Feral File Channels** - Extended support for Feral File channel format with additional metadata
 
 ## Installation
 
@@ -32,12 +29,16 @@ Or use the library directly in the browser via CDN:
 <script type="module">
   import {
     parseDP1Playlist,
+    parseChannel,
     signDP1Playlist,
     verifyPlaylistSignature,
+    signChannel,
+    verifyChannelSignature,
   } from 'https://cdn.jsdelivr.net/npm/dp1-js/dist/index.js';
 
   // Use the functions
-  const result = parseDP1Playlist(jsonData);
+  const playlistResult = parseDP1Playlist(playlistData);
+  const channelResult = parseChannel(channelData);
 </script>
 ```
 
@@ -134,6 +135,74 @@ if (isValid) {
 }
 ```
 
+### Parsing & Validating a Channel
+
+```typescript
+import { parseChannel } from 'dp1-js';
+
+// Parse and validate channel JSON
+const result = parseChannel(channelData);
+
+if (result.error) {
+  console.error('Validation failed:', result.error.message);
+  result.error.details?.forEach(detail => {
+    console.error(`  ${detail.path}: ${detail.message}`);
+  });
+} else {
+  console.log('Valid channel:', result.channel);
+}
+```
+
+### Signing a Channel
+
+```typescript
+import { signChannel } from 'dp1-js';
+
+const channel = {
+  id: 'channel-123',
+  slug: 'my-channel',
+  title: 'My Channel',
+  playlists: ['https://example.com/playlist1', 'https://example.com/playlist2'],
+  created: '2025-01-01T00:00:00Z',
+};
+
+// Sign with Ed25519 private key (as hex string or Uint8Array)
+const signature = await signChannel(channel, privateKeyHex);
+
+console.log('Signature:', signature);
+// Output: "ed25519:0x<hex_signature>"
+
+// Add signature to channel
+const signedChannel = {
+  ...channel,
+  signature,
+};
+```
+
+### Verifying a Channel Signature
+
+```typescript
+import { verifyChannelSignature } from 'dp1-js';
+
+// Channel with signature
+const signedChannel = {
+  id: 'channel-123',
+  slug: 'my-channel',
+  title: 'My Channel',
+  playlists: ['https://example.com/playlist1'],
+  signature: 'ed25519:0x...',
+};
+
+// Verify with Ed25519 public key (Uint8Array)
+const isValid = await verifyChannelSignature(signedChannel, publicKeyBytes);
+
+if (isValid) {
+  console.log('✓ Signature is valid');
+} else {
+  console.log('✗ Signature verification failed');
+}
+```
+
 ## API Reference
 
 ### `parseDP1Playlist(json: unknown): DP1PlaylistParseResult`
@@ -206,22 +275,96 @@ if (isValid) {
 - The signature doesn't match the playlist content
 - The public key is invalid or doesn't match the private key used for signing
 
+### `parseChannel(json: unknown): ChannelParseResult`
+
+Parses and validates channel data from unknown JSON input.
+
+**Parameters:**
+
+- `json` - Unknown JSON data to parse and validate
+
+**Returns:** `ChannelParseResult` object containing either:
+
+- `channel` - The validated `Channel` object (if successful)
+- `error` - Detailed error information (if validation failed)
+  - `type`: `"invalid_json"` | `"validation_error"`
+  - `message`: Human-readable error message
+  - `details`: Array of specific validation errors with paths
+
+**Example:**
+
+```typescript
+const result = parseChannel(data);
+if (result.channel) {
+  // Use validated channel
+  console.log(result.channel.title);
+}
+```
+
+### `signChannel(channel: Omit<Channel, "signature">, privateKey: Uint8Array | string): Promise<string>`
+
+Signs a channel using Ed25519 as per DP-1 specification.
+
+**Parameters:**
+
+- `channel` - Channel object without signature field
+- `privateKey` - Ed25519 private key as hex string or Uint8Array
+
+**Returns:** Promise resolving to signature string in format `"ed25519:0x<hex>"`
+
+**Example:**
+
+```typescript
+const sig = await signChannel(channel, '0x1234...');
+```
+
+### `verifyChannelSignature(channel: Channel, publicKey: Uint8Array): Promise<boolean>`
+
+Verifies a channel's Ed25519 signature using the provided public key.
+
+**Parameters:**
+
+- `channel` - Channel object with signature field
+- `publicKey` - Ed25519 public key as Uint8Array (32 bytes)
+
+**Returns:** Promise resolving to `true` if signature is valid, `false` otherwise
+
+**Example:**
+
+```typescript
+const isValid = await verifyChannelSignature(signedChannel, publicKeyBytes);
+if (isValid) {
+  console.log('Signature verified successfully');
+}
+```
+
 ## Types
 
-The library exports comprehensive TypeScript types for DP-1 playlists:
+The library exports comprehensive TypeScript types for DP-1 playlists and channels:
 
 ```typescript
 // Functions
-import { parseDP1Playlist, signDP1Playlist, verifyPlaylistSignature } from 'dp1-js';
+import {
+  parseDP1Playlist,
+  parseChannel,
+  signDP1Playlist,
+  verifyPlaylistSignature,
+  signChannel,
+  verifyChannelSignature,
+} from 'dp1-js';
 
 // Types
 import type {
   Playlist,
+  Channel,
   PlaylistItem,
   DisplayPrefs,
   Provenance,
   Repro,
+  Entity,
+  DynamicQuery,
   DP1PlaylistParseResult,
+  ChannelParseResult,
 } from 'dp1-js';
 ```
 
@@ -234,10 +377,17 @@ import type {
 - **`DisplayPrefs`** - Display preferences for artwork rendering
 - **`Provenance`** - On-chain or off-chain provenance information
 - **`Repro`** - Reproduction and verification metadata
+- **`Entity`** - Curator or publisher information
+- **`DynamicQuery`** - Dynamic query configuration for live content
+
+#### Channel Types
+
+- **`Channel`** - Complete channel structure with playlist references and metadata
 
 #### Utility Types
 
-- **`DP1PlaylistParseResult`** - Result type from parsing operation
+- **`DP1PlaylistParseResult`** - Result type from parsing playlist operation
+- **`ChannelParseResult`** - Result type from parsing channel operation
 
 See [types.ts](./src/types.ts) for complete type definitions.
 
@@ -252,6 +402,9 @@ Available validators:
 - `validateRepro(input: unknown)` → ValidationResult
 - `validateProvenance(input: unknown)` → ValidationResult
 - `validatePlaylistItem(input: unknown)` → ValidationResult
+- `validateDynamicQuery(input: unknown)` → ValidationResult
+- `validateEntity(input: unknown)` → ValidationResult
+- `validateChannel(input: unknown)` → ValidationResult
 
 Usage examples:
 
@@ -298,6 +451,26 @@ A valid DP-1 playlist includes:
     duration?: 30
   },
   items: [...],                 // Array of playlist items
+  signature?: "ed25519:0x..."   // Optional Ed25519 signature
+}
+```
+
+## Channel Structure
+
+A valid Feral File channel includes:
+
+```typescript
+{
+  id: "uuid",                   // Unique channel identifier
+  slug: "url-friendly-slug",    // URL-friendly identifier
+  title: "Channel Title",       // Human-readable title
+  created?: "ISO-8601-date",    // Optional creation timestamp
+  curator?: "string",           // Optional curator name
+  curators?: [...],             // Optional array of curator entities
+  summary?: "string",           // Optional channel description
+  publisher?: {...},            // Optional publisher entity
+  playlists: [...],             // Array of playlist URLs
+  coverImage?: "URI",           // Optional cover image URI
   signature?: "ed25519:0x..."   // Optional Ed25519 signature
 }
 ```
