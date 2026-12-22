@@ -50,7 +50,7 @@ export function parseDP1Playlist(json: unknown): DP1PlaylistParseResult {
   } catch (error) {
     if (error instanceof z.ZodError) {
       // Format validation errors with detailed path information
-      const details = error.errors.map(e => ({
+      const details = error.issues.map(e => ({
         path: e.path.join('.'),
         message: e.message,
       }));
