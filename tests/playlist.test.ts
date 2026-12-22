@@ -62,9 +62,9 @@ describe('parseDP1Playlist', () => {
 
     expect(result.error).toBeDefined();
     expect(result.error?.type).toBe('validation_error');
-    expect(result.error?.message).toContain('title: Required');
+    expect(result.error?.message).toContain('title: Invalid input');
     expect(result.error?.details).toBeDefined();
-    expect(result.error?.details?.[0].message).toContain('Required');
+    expect(result.error?.details?.[0].message).toContain('received undefined');
   });
 
   it('should return an error for null input', () => {

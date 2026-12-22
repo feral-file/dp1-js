@@ -22,7 +22,7 @@ export const DynamicQuerySchema = z.object({
     .string()
     .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s]*$/)
     .max(1024),
-  params: z.record(z.string().max(1024)),
+  params: z.record(z.string(), z.string().max(1024)),
 });
 
 // Display Preferences Schema
@@ -57,7 +57,7 @@ export const DisplayPrefsSchema = z
 // Reproduction Schema
 export const ReproSchema = z
   .object({
-    engineVersion: z.record(z.string()),
+    engineVersion: z.record(z.string(), z.string()),
     seed: z
       .string()
       .regex(/^0x[a-fA-F0-9]+$/)
@@ -191,7 +191,7 @@ export const ProvenanceSchema = z
 
 // Playlist Item Schema
 export const PlaylistItemSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   title: z.string().max(256).optional(),
   source: z
     .string()
@@ -204,11 +204,11 @@ export const PlaylistItemSchema = z.object({
     .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s]*$/)
     .max(1024)
     .optional(),
-  override: z.record(z.unknown()).optional(),
+  override: z.record(z.string(), z.unknown()).optional(),
   display: DisplayPrefsSchema,
   repro: ReproSchema,
   provenance: ProvenanceSchema,
-  created: z.string().datetime(),
+  created: z.iso.datetime(),
 });
 
 // Complete schemas with server-generated fields for output
@@ -217,26 +217,22 @@ export const PlaylistSchema = z
     dpVersion: z
       .string()
       .max(16)
-      .refine(
-        version => {
-          const validation = validateDpVersion(version);
-          return validation.success;
-        },
-        version => {
-          const validation = validateDpVersion(version);
-          return {
-            message:
-              (validation as { error: { message: string } }).error.message || 'Invalid dpVersion',
-          };
+      .superRefine((version, ctx) => {
+        const validation = validateDpVersion(version);
+        if (!validation.success) {
+          ctx.addIssue({
+            code: 'custom',
+            message: validation.error?.message || 'Invalid dpVersion',
+          });
         }
-      ),
-    id: z.string().uuid(),
+      }),
+    id: z.guid(),
     slug: z
       .string()
       .regex(/^[a-zA-Z0-9-]+$/)
       .max(64),
     title: z.string().max(256),
-    created: z.string().datetime(),
+    created: z.iso.datetime(),
     defaults: z
       .object({
         display: DisplayPrefsSchema,
@@ -273,7 +269,7 @@ export const PlaylistSchema = z
   );
 
 export const ChannelSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   slug: z
     .string()
     .regex(/^[a-zA-Z0-9-]+$/)
@@ -292,7 +288,7 @@ export const ChannelSchema = z.object({
     )
     .min(1)
     .max(1024),
-  created: z.string().datetime(),
+  created: z.iso.datetime(),
   coverImage: z
     .string()
     .regex(/^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s]*$/)
